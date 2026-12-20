@@ -3,6 +3,7 @@
 !/.gitignore
 !/LICENSE
 !/README.md
+!/AGENTS.md
 !/manifest.json
 !/index.js
 !/connection.js
