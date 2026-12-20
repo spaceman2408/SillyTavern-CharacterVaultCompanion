@@ -261,5 +261,5 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
         return result;
     }
 
-    return { disconnect, sendCard, connected: () => !!current?.port && !!current.vaultOpen };
+    return { disconnect, sendCard, connected: () => !!current?.port && !!current.vaultOpen, pairedUrl: () => current?.saved?.url };
 }

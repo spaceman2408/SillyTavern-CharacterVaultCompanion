@@ -38,6 +38,15 @@ function getSelectedCharacterId() {
 
 let companion;
 
+async function waitForVault(timeout) {
+    const end = Date.now() + timeout;
+    while (!companion.connected()) {
+        if (Date.now() > end) return false;
+        await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    return true;
+}
+
 async function sendToCharacterVault() {
     const characterId = getSelectedCharacterId();
     if (characterId === null || !SillyTavern.getContext().characters[characterId]) {
@@ -45,10 +54,20 @@ async function sendToCharacterVault() {
         return;
     }
     if (!companion.connected()) {
-        toastr.warning('Click here to connect to CharacterVault, then send again.', TOAST_TITLE, {
-            onclick: () => document.getElementById('cvc_connect')?.click(),
-        });
-        return;
+        const url = companion.pairedUrl();
+        if (!url || !window.open(url, '_blank')) {
+            toastr.warning('Click here to connect to CharacterVault, then send again.', TOAST_TITLE, {
+                onclick: () => document.getElementById('cvc_connect')?.click(),
+            });
+            return;
+        }
+        const opening = toastr.info('Opening CharacterVault…', TOAST_TITLE, { timeOut: 0, extendedTimeOut: 0 });
+        const ready = await waitForVault(20000);
+        toastr.clear(opening);
+        if (!ready) {
+            toastr.warning('CharacterVault did not connect. Send again once it is open.', TOAST_TITLE);
+            return;
+        }
     }
     const sending = toastr.info('Sending to CharacterVault…', TOAST_TITLE, { timeOut: 0, extendedTimeOut: 0 });
     try {
