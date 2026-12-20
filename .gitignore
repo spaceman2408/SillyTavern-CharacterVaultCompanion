@@ -1,0 +1,11 @@
+# Track only what SillyTavern loads, plus the repo basics.
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/manifest.json
+!/index.js
+!/connection.js
+!/card.js
+!/transfers.js
+!/styles.css
