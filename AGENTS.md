@@ -18,6 +18,7 @@ This is not `SillyTavern-CharacterVaultExport` (the older clipboard-export exten
 | `manifest.json` | Extension metadata; `version` is sent to the Vault in the handshake. |
 | `index.js` | Settings panel (Vault URL, connect/disconnect, fast transfers), "Send to CharacterVault" in the character Export menu, Persona Management and World Info. |
 | `connection.js` | `installCompanion()`: pairing, the relay iframe, resume, Web Lock, message routing, `sendCard`, `sendPersona`, `sendLorebook`. Returns `{disconnect, sendCard, sendPersona, sendLorebook, connected, pairedUrl}`. |
+| `room.js` | Encrypted relay channel for a Vault on another site. Converted from CharacterVault's `src/services/companion/room.ts`; change that first. |
 | `transfers.js` | `createTransfers()`: the request methods the Vault can call, approvals, persona and World Info read/write, interrupted-update backups. |
 | `card.js` | `prepareCard()`: card data, live World Info rebuilt into `character_book`, avatar with card metadata stripped. |
 | `styles.css` | Settings panel styles. |
@@ -25,7 +26,7 @@ This is not `SillyTavern-CharacterVaultExport` (the older clipboard-export exten
 ## How it works with CharacterVault
 
 1. Connect opens `<vault>/#/companion?origin=…&session=…` and frames `<vault>/companion-relay.html`. The user approves in the Vault.
-2. The relay bridges this page's `MessagePort` to a `BroadcastChannel` in the Vault origin. That only works when both apps use the same scheme and hostname (ports may differ; `localhost` ≠ `127.0.0.1`). Otherwise it falls back to a popup channel that does not survive reloads.
+2. The relay bridges this page's `MessagePort` to a `BroadcastChannel` in the Vault origin. That only works when both apps use the same scheme and hostname (ports may differ; `localhost` ≠ `127.0.0.1`). Otherwise the invitation carries a secret `key` and both sides use the encrypted relay at `<vault>/companion-room/` (`room.js`).
 3. `ready` carries `profile` (`<origin>/<user handle>`), `version`, `resume` and the fast-transfer setting. The pairing `{resume, profile, url}` is saved in `localStorage` `cv.companion.pair` and resumes on the next load with no timeout.
 4. One SillyTavern tab acts at a time (Web Lock `cv.companion.pair`); others show "Open in another SillyTavern tab."
 
@@ -33,7 +34,8 @@ Requests from the Vault arrive as `{id, method, payload, fastTransfers}`; answer
 
 | Method | Does |
 |--------|------|
-| `personas.list` | Returns all personas with avatars and metadata. |
+| `personas.list` | Returns all personas with thumbnails and metadata. |
+| `personas.get` | `{key}` → one full persona, after an approved `personas.list`. |
 | `personas.save` | Creates a persona, or updates the linked one when `key` + `digest` are given. Rejects stale digests. |
 | `character.get` | Returns the open character as a card package. |
 | `character.add` | Imports a Vault card as a new SillyTavern character. |
@@ -55,4 +57,4 @@ Pushed to the Vault: `{type:'card', id, payload}` from Send to CharacterVault; t
 ## Testing
 
 - Local unit tests (untracked): `npm install`, then `npm test` for `transfers.test.js`.
-- Live: copy the shipped files into an isolated SillyTavern install, serve the Vault on the same hostname, and use test data only. Never test against a user's real SillyTavern data or clear its storage.
+- Live: copy the shipped files into an isolated SillyTavern install, serve the Vault on the same hostname (direct) or another one (relay), and use test data only. Never test against a user's real SillyTavern data or clear its storage.

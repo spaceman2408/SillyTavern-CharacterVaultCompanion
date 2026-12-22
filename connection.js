@@ -1,4 +1,5 @@
 import { prepareCard } from './card.js';
+import { openRoom, pairingCode } from './room.js';
 import { createTransfers } from './transfers.js';
 
 const version = fetch(new URL('./manifest.json', import.meta.url)).then(response => response.json()).then(manifest => manifest.version);
@@ -87,12 +88,12 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
     function disconnect(message = 'Connect to exchange character cards, personas and lorebooks.') {
         try { localStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
         if (!current) return;
-        const { timer, frame, port, sending } = current;
+        const { timer, frame, room, port, sending } = current;
         clearTimeout(timer);
         sending?.finish(new Error('Disconnected from CharacterVault.'));
         port?.postMessage({ type: 'disconnect' });
-        port?.close();
-        setTimeout(() => frame.remove(), 100);
+        (room ?? port)?.close();
+        if (frame) setTimeout(() => frame.remove(), 100);
         current = null;
         showState('Disconnected', message, 'Connect to CharacterVault', 'link');
     }
@@ -111,38 +112,69 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
         }
         const session = crypto.randomUUID();
         const params = new URLSearchParams({ origin: location.origin, session });
+        // Browsers keep tabs of different sites apart, so those pair through the encrypted relay.
+        const direct = url.hostname === location.hostname && url.protocol === location.protocol;
+        const key = direct ? undefined
+            : Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join('');
+        if (key) params.set('key', key);
         url.hash = '/companion?' + params;
         const popup = window.open(url.href, '_blank');
         if (!popup) {
             status.textContent = 'Allow popups for SillyTavern and try again.';
             return;
         }
-        startRelay(url, session, popup);
-        showState('Connecting', 'Approve the connection in ' + url.origin + '.', 'Cancel connection', 'xmark');
+        const approve = 'Approve the connection in ' + url.origin + '.';
+        showState('Connecting', approve, 'Cancel connection', 'xmark');
+        if (!key) return startRelay(url, session);
+        startRoom(url, session, key);
+        const link = current;
+        void pairingCode(key).then(code => {
+            if (current === link && !link.port) status.textContent = approve + ' Code: ' + code;
+        });
     });
 
-    function startRelay(url, session, popup, saved) {
+    function pairingTimer(message) {
+        return setTimeout(() => disconnect(message), 120000);
+    }
+
+    function startRoom(url, session, key, saved) {
+        const room = openRoom(getVaultBaseUrl(), key, 'st');
+        const timer = saved ? undefined : pairingTimer('Connection timed out. Connect again.');
+        const link = current = { session, origin: url.origin, timer, saved, key, room };
+        room.onmessage = ({ data }) => {
+            if (current !== link || !data) return;
+            if (data.type === 'peer') room.postMessage({ type: 'relay-ready', origin: location.origin });
+            else if (data.type !== 'cv-connect') link.receive?.(data);
+            else if (data.session === session) {
+                if (link.port) link.receive?.({ type: 'resume' });
+                else void attach(link, room);
+            }
+        };
+    }
+
+    function startRelay(url, session, saved) {
         const params = new URLSearchParams({ origin: location.origin, session });
         const frame = document.createElement('iframe');
         frame.hidden = true;
         frame.title = 'CharacterVault connection';
         frame.src = new URL('companion-relay.html#' + params, url).href;
-        const timer = saved ? undefined : setTimeout(() => disconnect('Connection timed out. Use the same hostname and scheme on both sites, or use clipboard export.'), 120000);
-        current = { popup, frame, session, origin: url.origin, timer, saved };
+        const timer = saved ? undefined : pairingTimer('Connection timed out. Connect again.');
+        current = { frame, session, origin: url.origin, timer, saved };
         document.body.append(frame);
     }
 
-    window.addEventListener('message', async event => {
+    window.addEventListener('message', event => {
         const link = current;
-        if (!link || link.port || event.origin !== link.origin || event.data?.session !== link.session) return;
-        const relay = event.source === link.frame.contentWindow;
-        if (relay && event.data.type === 'cv-relay') {
+        if (!link?.frame || link.port || event.source !== link.frame.contentWindow || event.origin !== link.origin || event.data?.session !== link.session) return;
+        if (event.data.type === 'cv-relay') {
             event.source.postMessage({ type: 'cv-relay-init', session: link.session, resume: link.saved?.resume }, link.origin);
             return;
         }
-        if ((!relay && event.source !== link.popup) || event.data.type !== 'cv-connect' || !event.ports[0]) return;
-        const port = link.port = event.ports[0];
-        if (!relay) link.frame.remove();
+        if (event.data.type === 'cv-connect' && event.ports[0]) void attach(link, event.ports[0]);
+    });
+
+    async function attach(link, port) {
+        link.port = port;
         clearTimeout(link.timer);
         try {
             const [app, personas, user, world, backups, extensionVersion] = await Promise.all([
@@ -158,8 +190,8 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
             if (link.saved && link.saved.profile !== transfers.profile) {
                 return disconnect('Profile changed. Connect again to approve this profile.');
             }
-            if (relay && !link.saved) {
-                const saved = { resume: crypto.randomUUID(), profile: transfers.profile, url: getVaultBaseUrl() };
+            if (!link.saved) {
+                const saved = { resume: link.key ? link.session : crypto.randomUUID(), profile: transfers.profile, url: getVaultBaseUrl(), key: link.key };
                 try {
                     localStorage.setItem(storageKey, JSON.stringify(saved));
                     link.saved = saved;
@@ -176,8 +208,9 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
                     resume: link.saved?.resume, fastTransfers: allowed(link.origin), version: extensionVersion });
             }
             let busy = false;
-            port.onmessage = async ({ data }) => {
+            link.receive = async data => {
                 if (current !== link) return;
+                if (data?.type === 'progress') return link.sending?.keepWaiting();
                 if (data?.type === 'disconnect') {
                     return disconnect(typeof data.reason === 'string' ? data.reason.slice(0, 200) : undefined);
                 }
@@ -209,11 +242,13 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
                     busy = false;
                 }
             };
+            if (!link.room) port.onmessage = ({ data }) => link.receive(data);
             ready();
         } catch {
             disconnect('Unable to load the SillyTavern companion functions. Check your version.');
         }
-    });
+    }
+
     window.addEventListener('pagehide', () => {
         if (current && !current.saved) disconnect();
     });
@@ -222,7 +257,8 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
         try {
             const saved = JSON.parse(localStorage.getItem(storageKey));
             if (saved?.resume && saved.url === getVaultBaseUrl()) {
-                startRelay(new URL(saved.url), crypto.randomUUID(), null, saved);
+                if (saved.key) startRoom(new URL(saved.url), saved.resume, saved.key, saved);
+                else startRelay(new URL(saved.url), crypto.randomUUID(), saved);
                 showState('Connecting', 'Waiting for CharacterVault…', 'Disconnect', 'link-slash');
             } else showState('Disconnected', 'Connect to exchange character cards, personas and lorebooks.', 'Connect to CharacterVault', 'link');
         } catch { /* Fall back to manual connection. */ }
@@ -241,9 +277,14 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
         if (link.sending) throw new Error('Another transfer is still sending.');
         const id = crypto.randomUUID();
         const result = new Promise((resolve, reject) => {
-            const timeout = setTimeout(() => link.sending?.finish(new Error('CharacterVault did not respond. Check your Vault before sending again.')), 120000);
+            const wait = () => setTimeout(() => link.sending?.finish(new Error('CharacterVault did not respond. Check your Vault before sending again.')), 120000);
+            let timeout = wait();
             link.sending = {
                 id,
+                keepWaiting() {
+                    clearTimeout(timeout);
+                    timeout = wait();
+                },
                 finish(error, data) {
                     clearTimeout(timeout);
                     link.sending = null;

@@ -23,10 +23,14 @@ Requires SillyTavern 1.12.12 or newer. Syncing linked lorebooks needs 1.18.0 or 
 ## Connecting
 
 1. Open Extensions → CharacterVault Companion.
-2. Leave CharacterVault URL empty for `vault.charactervault.app`, or enter your own Vault. Use the same scheme and hostname for both apps. Different ports are fine, for example `http://127.0.0.1:8000/` for SillyTavern and `http://127.0.0.1:5173/` for the Vault.
-3. Choose **Connect to CharacterVault** and approve in the Vault tab that opens.
+2. Leave CharacterVault URL empty for `vault.charactervault.app`, or enter your own Vault. A self-hosted Vault without the Companion relay needs the same scheme and hostname as SillyTavern. Different ports are fine, for example `http://127.0.0.1:8000/` and `http://127.0.0.1:5173/`.
+3. Choose **Connect to CharacterVault** and approve in the Vault tab that opens. If it shows a code, check that SillyTavern shows the same one.
 
 The pairing is remembered in this browser. Choose **Disconnect** in either app to forget it. Only one SillyTavern tab talks to the Vault at a time.
+
+SillyTavern itself must be open over HTTPS or on `localhost`/`127.0.0.1`.
+
+With the hosted Vault, transfers pass through a small relay on the Vault's own address. They are encrypted in your browser with a key only your two apps have; the relay cannot read them and does not store them.
 
 ## Fast transfers (YOLO)
 

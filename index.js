@@ -260,7 +260,6 @@ function injectSettings() {
                                     <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
                                 </button>
                             </div>
-                            <small>Use the same host as SillyTavern. Ports can differ.</small>
                             <div class="cvc-actions">
                                 <button type="button" class="menu_button menu_button_icon" id="cvc_connect">
                                     <i class="fa-solid fa-link" aria-hidden="true"></i><span>Connect to CharacterVault</span>

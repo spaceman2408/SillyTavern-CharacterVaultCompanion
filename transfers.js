@@ -57,6 +57,7 @@ export function createTransfers({ app, personas, user, world, context, connected
     const handle = user.getCurrentUserHandle();
     const profile = location.origin + '/' + encodeURIComponent(handle);
     const userSettings = () => context().powerUserSettings;
+    let personasShared = false;
     const checkSession = () => check(connected() && app.settingsReady && user.getCurrentUserHandle() === handle,
         'The SillyTavern session changed. Reconnect before transferring.');
 
@@ -109,11 +110,14 @@ export function createTransfers({ app, personas, user, world, context, connected
             seen.add(key.toLowerCase());
             const item = await entry(settings, key);
             if (!item.avatar) warnings.push('A persona is missing its image: ' + key);
+            // The full portraits of a large library would take minutes to send; the chosen ones follow.
+            else item.avatar = await readImage(app.getThumbnailUrl('persona', key)).catch(() => undefined);
             items.push(item);
         }
         const orphanCount = Object.keys(settings.persona_descriptions).filter(key => !Object.hasOwn(settings.personas, key)).length;
         if (orphanCount) warnings.push(orphanCount + ' descriptions do not have a matching persona.');
         await verifyAccount();
+        personasShared = true;
         return { items, warnings };
     }
 
@@ -291,6 +295,10 @@ export function createTransfers({ app, personas, user, world, context, connected
         if (method === 'lorebooks.get') return getWorlds(payload, fastTransfers);
         if (method === 'lorebooks.save') return saveWorld(payload, fastTransfers);
         if (method === 'personas.list') return list(fastTransfers);
+        if (method === 'personas.get') {
+            check(personasShared, 'Open the persona list first.');
+            return getPersona(payload?.key);
+        }
         if (method === 'personas.save') return save(payload, fastTransfers);
         if (method === 'character.get') {
             const characterId = context().characterId;

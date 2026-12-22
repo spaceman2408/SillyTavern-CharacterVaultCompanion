@@ -7,6 +7,7 @@
 !/manifest.json
 !/index.js
 !/connection.js
+!/room.js
 !/card.js
 !/transfers.js
 !/styles.css
