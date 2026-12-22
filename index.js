@@ -1,6 +1,6 @@
 // CharacterVault Companion for SillyTavern
 // Pairs SillyTavern with CharacterVault to exchange character cards, personas and lorebooks, and adds
-// "Send to CharacterVault" to the character export menu.
+// "Send to CharacterVault" to the character export menu and Persona Management.
 
 import { installCompanion } from './connection.js';
 
@@ -47,38 +47,89 @@ async function waitForVault(timeout) {
     return true;
 }
 
-async function sendToCharacterVault() {
-    const characterId = getSelectedCharacterId();
-    if (characterId === null || !SillyTavern.getContext().characters[characterId]) {
-        toastr.warning('Open a character first.', TOAST_TITLE);
-        return;
+async function openVault() {
+    if (companion.connected()) return true;
+    const url = companion.pairedUrl();
+    if (!url || !window.open(url, '_blank')) {
+        toastr.warning('Click here to connect to CharacterVault, then send again.', TOAST_TITLE, {
+            onclick: () => document.getElementById('cvc_connect')?.click(),
+        });
+        return false;
     }
-    if (!companion.connected()) {
-        const url = companion.pairedUrl();
-        if (!url || !window.open(url, '_blank')) {
-            toastr.warning('Click here to connect to CharacterVault, then send again.', TOAST_TITLE, {
-                onclick: () => document.getElementById('cvc_connect')?.click(),
-            });
-            return;
-        }
-        const opening = toastr.info('Opening CharacterVault…', TOAST_TITLE, { timeOut: 0, extendedTimeOut: 0 });
-        const ready = await waitForVault(20000);
-        toastr.clear(opening);
-        if (!ready) {
-            toastr.warning('CharacterVault did not connect. Send again once it is open.', TOAST_TITLE);
-            return;
-        }
-    }
+    const opening = toastr.info('Opening CharacterVault…', TOAST_TITLE, { timeOut: 0, extendedTimeOut: 0 });
+    const ready = await waitForVault(20000);
+    toastr.clear(opening);
+    if (!ready) toastr.warning('CharacterVault did not connect. Send again once it is open.', TOAST_TITLE);
+    return ready;
+}
+
+/**
+ * @template T
+ * @param {() => Promise<T>} send
+ * @returns {Promise<T|undefined>} The result, or undefined after a failure the user was told about
+ */
+async function withSendingToast(send) {
     const sending = toastr.info('Sending to CharacterVault…', TOAST_TITLE, { timeOut: 0, extendedTimeOut: 0 });
     try {
-        const name = await companion.sendCard(characterId);
-        toastr.success(`Added ${name} to CharacterVault.`, TOAST_TITLE);
+        return await send();
     } catch (error) {
         console.error(`[${EXTENSION_NAME}] Send failed:`, error);
         toastr.error(error.message, TOAST_TITLE);
     } finally {
         toastr.clear(sending);
     }
+}
+
+async function sendToCharacterVault() {
+    const characterId = getSelectedCharacterId();
+    if (characterId === null || !SillyTavern.getContext().characters[characterId]) {
+        toastr.warning('Open a character first.', TOAST_TITLE);
+        return;
+    }
+    if (!await openVault()) return;
+    const name = await withSendingToast(() => companion.sendCard(characterId));
+    if (name) toastr.success(`Added ${name} to CharacterVault.`, TOAST_TITLE);
+}
+
+async function sendPersonaToCharacterVault() {
+    const { user_avatar: key } = await import('/scripts/personas.js');
+    const { powerUserSettings, Popup, POPUP_RESULT } = SillyTavern.getContext();
+    const name = powerUserSettings.personas[key];
+    if (typeof name !== 'string') {
+        toastr.warning('Select a persona first.', TOAST_TITLE);
+        return;
+    }
+    if (!await openVault()) return;
+    let status = await withSendingToast(() => companion.sendPersona(key));
+    if (status === 'conflict') {
+        const answer = await Popup.show.confirm('Replace the persona in CharacterVault?',
+            'It was edited there since the last transfer. Those edits will be lost.', { okButton: 'Replace', cancelButton: 'Cancel' });
+        if (answer !== POPUP_RESULT.AFFIRMATIVE) return;
+        status = await withSendingToast(() => companion.sendPersona(key, true));
+    }
+    if (status === 'added') toastr.success('Persona added to CharacterVault.', TOAST_TITLE);
+    else if (status === 'updated') toastr.success('Persona updated in CharacterVault.', TOAST_TITLE);
+    else if (status === 'unchanged') toastr.info('CharacterVault already has this persona.', TOAST_TITLE);
+}
+
+function addPersonaButton() {
+    if ($('#cvc_send_persona').length > 0) return;
+    const button = $(`
+        <div id="cvc_send_persona" class="menu_button menu_button_icon" title="Send the current persona to the paired CharacterVault">
+            <i class="fa-solid fa-paper-plane"></i>
+            <span>Send to CharacterVault</span>
+        </div>`);
+    let sending = false;
+    button.on('click', async () => {
+        if (sending) return;
+        sending = true;
+        try {
+            await sendPersonaToCharacterVault();
+        } finally {
+            sending = false;
+        }
+    });
+    $('#personas_backup').before(button);
 }
 
 function addExportOption() {
@@ -238,6 +289,7 @@ function init() {
     injectSettings();
     addExportOption();
     interceptExportClicks();
+    addPersonaButton();
 
     // Re-add our option if something rebuilds the export menu
     const exportPopup = document.getElementById('export_format_popup');

@@ -154,6 +154,7 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
                 allowFastTransfers: allowed,
                 context: () => SillyTavern.getContext(), connected: () => current === link,
             });
+            link.transfers = transfers;
             if (link.saved && link.saved.profile !== transfers.profile) {
                 return disconnect('Profile changed. Connect again to approve this profile.');
             }
@@ -183,7 +184,7 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
                 if (data?.type === 'resume') return ready();
                 if (data?.type === 'card-result') {
                     if (link.sending?.id === data.id) {
-                        link.sending.finish(typeof data.error === 'string' ? new Error(data.error) : null, data.name);
+                        link.sending.finish(typeof data.error === 'string' ? new Error(data.error) : null, data);
                     }
                     return;
                 }
@@ -234,32 +235,46 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
             return new Promise(() => {});
         }).catch(restore);
     } else restore();
-    async function sendCard(characterId) {
+    async function send(type, prepare) {
         const link = current;
         if (!link?.port || !link.vaultOpen) throw new Error('Open CharacterVault first.');
-        if (link.sending) throw new Error('Another card is still sending.');
+        if (link.sending) throw new Error('Another transfer is still sending.');
         const id = crypto.randomUUID();
         const result = new Promise((resolve, reject) => {
             const timeout = setTimeout(() => link.sending?.finish(new Error('CharacterVault did not respond. Check your Vault before sending again.')), 120000);
             link.sending = {
                 id,
-                finish(error, name) {
+                finish(error, data) {
                     clearTimeout(timeout);
                     link.sending = null;
                     if (error) reject(error);
-                    else resolve(typeof name === 'string' && name ? name : 'the character');
+                    else resolve(data);
                 },
             };
         });
         try {
-            const payload = await prepareCard(characterId);
+            const payload = await prepare(link);
             if (current !== link || !link.vaultOpen) throw new Error('CharacterVault disconnected. Send again.');
-            link.port.postMessage({ type: 'card', id, payload });
+            link.port.postMessage({ type, id, payload });
         } catch (error) {
             link.sending?.finish(error);
         }
         return result;
     }
 
-    return { disconnect, sendCard, connected: () => !!current?.port && !!current.vaultOpen, pairedUrl: () => current?.saved?.url };
+    async function sendCard(characterId) {
+        const { name } = await send('card', () => prepareCard(characterId));
+        return typeof name === 'string' && name ? name : 'the character';
+    }
+
+    /**
+     * @returns {Promise<string>} 'added', 'updated', 'unchanged', or 'conflict' when the Vault copy has its own
+     * edits; nothing is written on a conflict until it is sent again with `replace`.
+     */
+    async function sendPersona(key, replace = false) {
+        const { status } = await send('persona', async link => ({ persona: await link.transfers.getPersona(key), replace }));
+        return status;
+    }
+
+    return { disconnect, sendCard, sendPersona, connected: () => !!current?.port && !!current.vaultOpen, pairedUrl: () => current?.saved?.url };
 }

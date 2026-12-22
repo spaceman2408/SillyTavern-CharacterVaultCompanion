@@ -5,6 +5,7 @@ Pairs [SillyTavern](https://github.com/SillyTavern/SillyTavern) with [CharacterV
 ## Features
 
 - **Send to CharacterVault** in SillyTavern's character export menu. The card arrives in your Vault as a new character, with its full-size avatar and its linked lorebook as it is now in World Info.
+- **Send to CharacterVault** in Persona Management sends the current persona. It is added once, then updated only when it changed. If you also edited it in the Vault, you are asked before those edits are replaced.
 - **Export to SillyTavern** in CharacterVault adds a Vault card to SillyTavern as a new character.
 - Import, edit and send back personas from CharacterVault's Persona Vault.
 - Import World Info files into CharacterVault's lorebook library, and export Vault lorebooks to World Info.
@@ -28,7 +29,7 @@ The pairing is remembered in this browser. Choose **Disconnect** in either app t
 
 ## Fast transfers (YOLO)
 
-By default each transfer the Vault asks for needs approval in SillyTavern. Enable fast transfers in both apps only for a Vault you trust: the paired Vault can then read your personas, World Info and the open character, add cards, and add or update personas and World Info without another prompt. Changing the URL turns it off. Account, profile and conflict checks still apply. Send to CharacterVault never needs a prompt, since you start it in SillyTavern.
+By default each transfer the Vault asks for needs approval in SillyTavern. Enable fast transfers in both apps only for a Vault you trust: the paired Vault can then read your personas, World Info and the open character, add cards, and add or update personas and World Info without another prompt. Changing the URL turns it off. Account, profile and conflict checks still apply. Send to CharacterVault never needs this approval, since you start it in SillyTavern.
 
 ## Personas
 

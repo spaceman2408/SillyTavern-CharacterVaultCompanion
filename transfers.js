@@ -117,6 +117,16 @@ export function createTransfers({ app, personas, user, world, context, connected
         return { items, warnings };
     }
 
+    // Started by the user in SillyTavern, so it needs no approval.
+    async function getPersona(key) {
+        checkSession();
+        const settings = userSettings();
+        check(validKey(key) && Object.hasOwn(settings.personas, key), 'Select a persona first.');
+        const item = await entry(settings, key);
+        await verifyAccount();
+        return item;
+    }
+
     async function upload(key, image) {
         check(/\.png$/i.test(key), 'Save as new to change a non-PNG avatar.');
         const form = new FormData();
@@ -295,5 +305,5 @@ export function createTransfers({ app, personas, user, world, context, connected
         }
         throw new Error('Unsupported transfer.');
     }
-    return { profile, run };
+    return { profile, run, getPersona };
 }

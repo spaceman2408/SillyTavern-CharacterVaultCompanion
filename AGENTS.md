@@ -16,8 +16,8 @@ This is not `SillyTavern-CharacterVaultExport` (the older clipboard-export exten
 | File | Role |
 |------|------|
 | `manifest.json` | Extension metadata; `version` is sent to the Vault in the handshake. |
-| `index.js` | Settings panel (Vault URL, connect/disconnect, fast transfers), "Send to CharacterVault" in the character Export menu. |
-| `connection.js` | `installCompanion()`: pairing, the relay iframe, resume, Web Lock, message routing, `sendCard`. Returns `{disconnect, sendCard, connected, pairedUrl}`. |
+| `index.js` | Settings panel (Vault URL, connect/disconnect, fast transfers), "Send to CharacterVault" in the character Export menu and in Persona Management. |
+| `connection.js` | `installCompanion()`: pairing, the relay iframe, resume, Web Lock, message routing, `sendCard`, `sendPersona`. Returns `{disconnect, sendCard, sendPersona, connected, pairedUrl}`. |
 | `transfers.js` | `createTransfers()`: the request methods the Vault can call, approvals, persona and World Info read/write, interrupted-update backups. |
 | `card.js` | `prepareCard()`: card data, live World Info rebuilt into `character_book`, avatar with card metadata stripped. |
 | `styles.css` | Settings panel styles. |
@@ -41,7 +41,7 @@ Requests from the Vault arrive as `{id, method, payload, fastTransfers}`; answer
 | `lorebooks.get` | `{names}` → `{items: [{name, data}], warnings}`, `data` as SillyTavern stores it. |
 | `lorebooks.save` | `{name, data, clash?}` → `{name}`. When the name is taken and `clash` is missing, writes nothing and returns `{exists}`; `clash` is `replace` or `copy`. |
 
-Pushed to the Vault: `{type:'card', id, payload}` from Send to CharacterVault; the Vault replies `{type:'card-result', id, name|error}`. Lifecycle: `pause` when this page hides, `disconnect` (with optional `reason`) forgets the pairing on both sides, `preferences` when the fast-transfer toggle changes.
+Pushed to the Vault: `{type:'card', id, payload}` from Send to CharacterVault; the Vault replies `{type:'card-result', id, name|error}`. `{type:'persona', id, payload:{persona, replace}}` (persona shaped like a `personas.list` item) gets `{type:'card-result', id, status|error}` with status `added`, `updated`, `unchanged` or `conflict`; on `conflict` the Vault wrote nothing, so ask before resending with `replace: true`. Lifecycle: `pause` when this page hides, `disconnect` (with optional `reason`) forgets the pairing on both sides, `preferences` when the fast-transfer toggle changes.
 
 ## Rules
 
