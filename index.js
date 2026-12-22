@@ -1,6 +1,6 @@
 // CharacterVault Companion for SillyTavern
 // Pairs SillyTavern with CharacterVault to exchange character cards, personas and lorebooks, and adds
-// "Send to CharacterVault" to the character export menu and Persona Management.
+// "Send to CharacterVault" to the character export menu, Persona Management and World Info.
 
 import { installCompanion } from './connection.js';
 
@@ -107,9 +107,58 @@ async function sendPersonaToCharacterVault() {
         if (answer !== POPUP_RESULT.AFFIRMATIVE) return;
         status = await withSendingToast(() => companion.sendPersona(key, true));
     }
-    if (status === 'added') toastr.success('Persona added to CharacterVault.', TOAST_TITLE);
-    else if (status === 'updated') toastr.success('Persona updated in CharacterVault.', TOAST_TITLE);
-    else if (status === 'unchanged') toastr.info('CharacterVault already has this persona.', TOAST_TITLE);
+    showStatus(status, 'persona');
+}
+
+async function sendLorebookToCharacterVault() {
+    const { world_names: names } = await import('/scripts/world-info.js');
+    const selected = String($('#world_editor_select').val() ?? '');
+    const name = selected && names?.[Number(selected)];
+    if (!name) {
+        toastr.warning('Open a lorebook first.', TOAST_TITLE);
+        return;
+    }
+    if (!await openVault()) return;
+    let status = await withSendingToast(() => companion.sendLorebook(name));
+    if (status === 'conflict') {
+        const { Popup, POPUP_RESULT } = SillyTavern.getContext();
+        const answer = await Popup.show.confirm('Replace the lorebook in CharacterVault?',
+            'CharacterVault has a different version. Replacing keeps the old one in its history.', {
+                okButton: 'Replace', cancelButton: 'Cancel',
+                customButtons: [{ text: 'Keep both', result: POPUP_RESULT.CUSTOM1 }],
+            });
+        const clash = { [POPUP_RESULT.AFFIRMATIVE]: 'replace', [POPUP_RESULT.CUSTOM1]: 'copy' }[answer];
+        if (!clash) return;
+        status = await withSendingToast(() => companion.sendLorebook(name, clash));
+    }
+    showStatus(status, 'lorebook');
+}
+
+function showStatus(status, item) {
+    if (status === 'added') toastr.success(`Added this ${item} to CharacterVault.`, TOAST_TITLE);
+    else if (status === 'updated') toastr.success(`Updated this ${item} in CharacterVault.`, TOAST_TITLE);
+    else if (status === 'unchanged') toastr.info(`CharacterVault already has this ${item}.`, TOAST_TITLE);
+}
+
+/** Ignores clicks while a send is running. */
+function onSendClick(button, send) {
+    let sending = false;
+    button.on('click', async () => {
+        if (sending) return;
+        sending = true;
+        try {
+            await send();
+        } finally {
+            sending = false;
+        }
+    });
+}
+
+function addLorebookButton() {
+    if ($('#cvc_send_lorebook').length > 0) return;
+    const button = $('<div id="cvc_send_lorebook" class="menu_button fa-solid fa-paper-plane" title="Send to CharacterVault"></div>');
+    onSendClick(button, sendLorebookToCharacterVault);
+    $('#world_popup_export').after(button);
 }
 
 function addPersonaButton() {
@@ -119,16 +168,7 @@ function addPersonaButton() {
             <i class="fa-solid fa-paper-plane"></i>
             <span>Send to CharacterVault</span>
         </div>`);
-    let sending = false;
-    button.on('click', async () => {
-        if (sending) return;
-        sending = true;
-        try {
-            await sendPersonaToCharacterVault();
-        } finally {
-            sending = false;
-        }
-    });
+    onSendClick(button, sendPersonaToCharacterVault);
     $('#personas_backup').before(button);
 }
 
@@ -290,6 +330,7 @@ function init() {
     addExportOption();
     interceptExportClicks();
     addPersonaButton();
+    addLorebookButton();
 
     // Re-add our option if something rebuilds the export menu
     const exportPopup = document.getElementById('export_format_popup');

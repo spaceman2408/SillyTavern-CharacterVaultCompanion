@@ -220,6 +220,15 @@ export function createTransfers({ app, personas, user, world, context, connected
         return { names: await worldNames() };
     }
 
+    // Started by the user in SillyTavern, so it needs no approval.
+    async function getWorld(name) {
+        checkSession();
+        const data = await world.loadWorldInfo(name);
+        check(isRecord(data?.entries), 'Could not read ' + name + '.');
+        await verifyAccount();
+        return { name, data: structuredClone(data) };
+    }
+
     async function getWorlds(payload, fastTransfers) {
         const names = payload?.names;
         check(Array.isArray(names) && names.length && names.every(name => typeof name === 'string'), 'Choose a World Info file first.');
@@ -305,5 +314,5 @@ export function createTransfers({ app, personas, user, world, context, connected
         }
         throw new Error('Unsupported transfer.');
     }
-    return { profile, run, getPersona };
+    return { profile, run, getPersona, getWorld };
 }

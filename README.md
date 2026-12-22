@@ -6,6 +6,7 @@ Pairs [SillyTavern](https://github.com/SillyTavern/SillyTavern) with [CharacterV
 
 - **Send to CharacterVault** in SillyTavern's character export menu. The card arrives in your Vault as a new character, with its full-size avatar and its linked lorebook as it is now in World Info.
 - **Send to CharacterVault** in Persona Management sends the current persona. It is added once, then updated only when it changed. If you also edited it in the Vault, you are asked before those edits are replaced.
+- **Send to CharacterVault** in World Info (the paper plane next to Export) sends the open lorebook the same way. If the Vault has its own edits or another lorebook with that name, you choose to replace it or keep both.
 - **Export to SillyTavern** in CharacterVault adds a Vault card to SillyTavern as a new character.
 - Import, edit and send back personas from CharacterVault's Persona Vault.
 - Import World Info files into CharacterVault's lorebook library, and export Vault lorebooks to World Info.

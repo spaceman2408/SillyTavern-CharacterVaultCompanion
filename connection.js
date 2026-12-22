@@ -276,5 +276,15 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
         return status;
     }
 
-    return { disconnect, sendCard, sendPersona, connected: () => !!current?.port && !!current.vaultOpen, pairedUrl: () => current?.saved?.url };
+    /**
+     * @param {string} name World Info file
+     * @param {'replace'|'copy'} [clash] Answer to an earlier 'conflict'
+     * @returns {Promise<string>} Same statuses as sendPersona
+     */
+    async function sendLorebook(name, clash) {
+        const { status } = await send('lorebook', async link => ({ ...await link.transfers.getWorld(name), clash }));
+        return status;
+    }
+
+    return { disconnect, sendCard, sendPersona, sendLorebook, connected: () => !!current?.port && !!current.vaultOpen, pairedUrl: () => current?.saved?.url };
 }
