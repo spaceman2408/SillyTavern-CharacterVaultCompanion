@@ -1,6 +1,6 @@
 # CharacterVault Companion — Agent Guide
 
-A SillyTavern UI extension that pairs a SillyTavern profile with CharacterVault so personas and character cards move both ways without files. This repo is the SillyTavern half. The Vault half lives in the CharacterVault repo (`src/services/companion/`, `public/companion-relay.html`, `src/pages/CompanionPage.tsx`); its `src/services/companion/AGENTS.md` documents that side and the shared protocol.
+A SillyTavern UI extension that pairs a SillyTavern profile with CharacterVault so personas, character cards and lorebooks move both ways without files. This repo is the SillyTavern half. The Vault half lives in the CharacterVault repo (`src/services/companion/`, `public/companion-relay.html`, `src/pages/CompanionPage.tsx`); its `src/services/companion/AGENTS.md` documents that side and the shared protocol.
 
 This is not `SillyTavern-CharacterVaultExport` (the older clipboard-export extension). Keep the two separate: different names, settings key, element ids and storage keys.
 
@@ -18,7 +18,7 @@ This is not `SillyTavern-CharacterVaultExport` (the older clipboard-export exten
 | `manifest.json` | Extension metadata; `version` is sent to the Vault in the handshake. |
 | `index.js` | Settings panel (Vault URL, connect/disconnect, fast transfers), "Send to CharacterVault" in the character Export menu. |
 | `connection.js` | `installCompanion()`: pairing, the relay iframe, resume, Web Lock, message routing, `sendCard`. Returns `{disconnect, sendCard, connected, pairedUrl}`. |
-| `transfers.js` | `createTransfers()`: the request methods the Vault can call, approvals, persona read/write, interrupted-update backups. |
+| `transfers.js` | `createTransfers()`: the request methods the Vault can call, approvals, persona and World Info read/write, interrupted-update backups. |
 | `card.js` | `prepareCard()`: card data, live World Info rebuilt into `character_book`, avatar with card metadata stripped. |
 | `styles.css` | Settings panel styles. |
 
@@ -37,6 +37,9 @@ Requests from the Vault arrive as `{id, method, payload, fastTransfers}`; answer
 | `personas.save` | Creates a persona, or updates the linked one when `key` + `digest` are given. Rejects stale digests. |
 | `character.get` | Returns the open character as a card package. |
 | `character.add` | Imports a Vault card as a new SillyTavern character. |
+| `lorebooks.list` | Returns `{names}` of the World Info files. |
+| `lorebooks.get` | `{names}` → `{items: [{name, data}], warnings}`, `data` as SillyTavern stores it. |
+| `lorebooks.save` | `{name, data, clash?}` → `{name}`. When the name is taken and `clash` is missing, writes nothing and returns `{exists}`; `clash` is `replace` or `copy`. |
 
 Pushed to the Vault: `{type:'card', id, payload}` from Send to CharacterVault; the Vault replies `{type:'card-result', id, name|error}`. Lifecycle: `pause` when this page hides, `disconnect` (with optional `reason`) forgets the pairing on both sides, `preferences` when the fast-transfer toggle changes.
 
@@ -45,6 +48,7 @@ Pushed to the Vault: `{type:'card', id, payload}` from Send to CharacterVault; t
 - Every write to SillyTavern goes through `approve()`: a confirmation popup unless fast transfers are on in both apps for this origin. Re-check the user session (`verifyAccount`) before writing.
 - Treat Vault payloads as untrusted: validate filenames, image types and sizes, and field types in `transfers.js`.
 - Before overwriting a persona, keep the interrupted-update backup so a failed write can be restored.
+- Never overwrite a World Info file without `clash: 'replace'`. Save through SillyTavern's `saveWorldInfo` so its cache and editor stay current, then read the file back: it does not report failed writes.
 - Cards sent to the Vault must stay SillyTavern V2 (`chara_card_v2`) compatible.
 - Never disconnect a saved pairing on page hide; only an explicit disconnect or a refused version forgets it.
 

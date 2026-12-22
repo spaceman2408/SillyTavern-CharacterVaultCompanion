@@ -1,5 +1,5 @@
 // CharacterVault Companion for SillyTavern
-// Pairs SillyTavern with CharacterVault to exchange character cards and personas, and adds
+// Pairs SillyTavern with CharacterVault to exchange character cards, personas and lorebooks, and adds
 // "Send to CharacterVault" to the character export menu.
 
 import { installCompanion } from './connection.js';
@@ -158,7 +158,7 @@ function injectSettings() {
                             <div class="cvc-state" role="status">
                                 <i id="cvc_indicator" aria-hidden="true" class="fa-solid fa-circle"></i>
                                 <b id="cvc_state">Disconnected</b>
-                                <small id="cvc_connection">Connect to exchange character cards and personas.</small>
+                                <small id="cvc_connection">Connect to exchange character cards, personas and lorebooks.</small>
                             </div>
                             <label for="cvc_vault_url">CharacterVault URL</label>
                             <div class="cvc-settings-url">
@@ -184,7 +184,7 @@ function injectSettings() {
                                 <input id="cvc_fast" type="checkbox" aria-describedby="cvc_risk">
                                 <b>Fast transfers (YOLO)</b>
                             </label>
-                            <small id="cvc_risk">Enable in both apps to let Vault read personas and the open card, add cards and update personas without prompting.</small>
+                            <small id="cvc_risk">Enable in both apps to let Vault read personas, lorebooks and the open card, add cards, and add or update personas and lorebooks without prompting.</small>
                             <small>Only trust your own Vault at <strong id="cvc_trusted_origin"></strong>.</small>
                         </section>
                         <section aria-label="Persona recovery">

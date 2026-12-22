@@ -11,6 +11,22 @@ function validKey(key) {
     return typeof key === 'string' && !/[\\/:*?"<>|\x00-\x1f]/.test(key) && /\.(png|jpe?g|webp|gif)$/i.test(key);
 }
 
+function isRecord(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validWorldName(name) {
+    // SillyTavern saves <name>.json and silently rewrites names its server cannot store.
+    return typeof name === 'string' && !!name && name === name.trim() && !/[\\/:*?"<>|\x00-\x1f\x80-\x9f]/.test(name) &&
+        !/^\.+$|^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(name) && new TextEncoder().encode(name + '.json').length <= 255;
+}
+
+function validWorld(data) {
+    const strings = value => value === undefined || (Array.isArray(value) && value.every(item => typeof item === 'string'));
+    return isRecord(data) && isRecord(data.entries) && Object.entries(data.entries).every(([uid, entry]) =>
+        isRecord(entry) && String(entry.uid) === uid && typeof entry.content === 'string' && strings(entry.key) && strings(entry.keysecondary));
+}
+
 async function readImage(path) {
     const response = await fetch(path, { cache: 'no-store' });
     if (response.status === 404) return undefined;
@@ -37,7 +53,7 @@ async function entry(settings, key) {
     return { ...data, key, avatar, digest };
 }
 
-export function createTransfers({ app, personas, user, context, connected, origin, backups, allowFastTransfers, prepareCard }) {
+export function createTransfers({ app, personas, user, world, context, connected, origin, backups, allowFastTransfers, prepareCard }) {
     const handle = user.getCurrentUserHandle();
     const profile = location.origin + '/' + encodeURIComponent(handle);
     const userSettings = () => context().powerUserSettings;
@@ -184,8 +200,77 @@ export function createTransfers({ app, personas, user, context, connected, origi
         }
     }
 
+    async function worldNames() {
+        await world.updateWorldInfoList();
+        return [...world.world_names ?? []];
+    }
+
+    async function listWorlds(fastTransfers) {
+        await approve(fastTransfers, 'Share the names of your World Info files with CharacterVault?');
+        return { names: await worldNames() };
+    }
+
+    async function getWorlds(payload, fastTransfers) {
+        const names = payload?.names;
+        check(Array.isArray(names) && names.length && names.every(name => typeof name === 'string'), 'Choose a World Info file first.');
+        await approve(fastTransfers, 'Send ' + names.length + ' World Info ' + (names.length === 1 ? 'file' : 'files') +
+            ' to CharacterVault?\n\n' + names.slice(0, 20).join('\n') + (names.length > 20 ? '\n…' : ''));
+        const known = await worldNames();
+        const items = [];
+        const warnings = [];
+        for (const name of new Set(names)) {
+            checkSession();
+            const data = known.includes(name) ? await world.loadWorldInfo(name) : null;
+            if (isRecord(data?.entries)) items.push({ name, data: structuredClone(data) });
+            else warnings.push('Could not read ' + name + '.');
+        }
+        await verifyAccount();
+        return { items, warnings };
+    }
+
+    // Without `clash`, an existing file is reported back so CharacterVault can ask what to do.
+    async function saveWorld(payload, fastTransfers) {
+        const { name, data, clash } = payload ?? {};
+        check(validWorldName(name), 'SillyTavern cannot use this lorebook name. Rename or shorten it.');
+        check(validWorld(data), 'Invalid lorebook.');
+        check(clash === undefined || clash === 'replace' || clash === 'copy', 'Unsupported transfer.');
+        const count = Object.keys(data.entries).length;
+        const size = ' (' + count + (count === 1 ? ' entry' : ' entries') + ')';
+        await approve(fastTransfers, clash === 'replace'
+            ? 'Replace the World Info ' + name + ' with the version from CharacterVault' + size + '? Its current entries are overwritten.'
+            : 'Add the World Info ' + name + size + (clash === 'copy' ? ' as a copy?' : '?'));
+        const names = await worldNames();
+        // Windows and macOS treat names that differ only in case as the same file.
+        const find = wanted => names.find(item => item === wanted) ?? names.find(item => item.toLowerCase() === wanted.toLowerCase());
+        const existing = find(name);
+        if (existing && !clash) return { exists: existing };
+        let target = existing ?? name;
+        if (existing && clash === 'copy') {
+            for (let index = 2; find(target); index++) target = name + ' (' + index + ')';
+            check(validWorldName(target), 'SillyTavern cannot use this lorebook name. Rename or shorten it.');
+        }
+        const old = existing && target === existing ? await world.loadWorldInfo(existing) : null;
+        const next = { ...old, ...structuredClone(data) };
+        const expected = JSON.stringify(next);
+        checkSession();
+        try {
+            await world.saveWorldInfo(target, next, true);
+            const response = await post('/api/worldinfo/get', { name: target });
+            check(JSON.stringify(await response.json()) === expected, 'Unable to verify the saved World Info.');
+            check((await worldNames()).includes(target), 'Unable to verify the saved World Info.');
+        } catch {
+            world.worldInfoCache?.delete(target);
+            throw new Error('Save could not be verified. Check ' + target + ' in World Info before retrying.');
+        }
+        world.reloadEditor?.(target);
+        return { name: target };
+    }
+
     async function run(method, payload, fastTransfers) {
         checkSession();
+        if (method === 'lorebooks.list') return listWorlds(fastTransfers);
+        if (method === 'lorebooks.get') return getWorlds(payload, fastTransfers);
+        if (method === 'lorebooks.save') return saveWorld(payload, fastTransfers);
         if (method === 'personas.list') return list(fastTransfers);
         if (method === 'personas.save') return save(payload, fastTransfers);
         if (method === 'character.get') {

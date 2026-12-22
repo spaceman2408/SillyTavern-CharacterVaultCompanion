@@ -1,12 +1,13 @@
 # CharacterVault Companion for SillyTavern
 
-Pairs [SillyTavern](https://github.com/SillyTavern/SillyTavern) with [CharacterVault](https://vault.charactervault.app/) to exchange character cards and personas.
+Pairs [SillyTavern](https://github.com/SillyTavern/SillyTavern) with [CharacterVault](https://vault.charactervault.app/) to exchange character cards, personas and lorebooks.
 
 ## Features
 
 - **Send to CharacterVault** in SillyTavern's character export menu. The card arrives in your Vault as a new character, with its full-size avatar and its linked lorebook as it is now in World Info.
 - **Export to SillyTavern** in CharacterVault adds a Vault card to SillyTavern as a new character.
 - Import, edit and send back personas from CharacterVault's Persona Vault.
+- Import World Info files into CharacterVault's lorebook library, and export Vault lorebooks to World Info.
 - Approve the pairing once. Both apps reconnect on their own when you open them again.
 
 Replaces the clipboard-based [CharacterVault Export](https://github.com/spaceman2408/SillyTavern-CharacterVaultExport) extension. The two can be installed side by side.
@@ -27,13 +28,17 @@ The pairing is remembered in this browser. Choose **Disconnect** in either app t
 
 ## Fast transfers (YOLO)
 
-By default each transfer the Vault asks for needs approval in SillyTavern. Enable fast transfers in both apps only for a Vault you trust: the paired Vault can then read your personas and the open character, add cards and update linked personas without another prompt. Changing the URL turns it off. Account, profile and conflict checks still apply. Send to CharacterVault never needs a prompt, since you start it in SillyTavern.
+By default each transfer the Vault asks for needs approval in SillyTavern. Enable fast transfers in both apps only for a Vault you trust: the paired Vault can then read your personas, World Info and the open character, add cards, and add or update personas and World Info without another prompt. Changing the URL turns it off. Account, profile and conflict checks still apply. Send to CharacterVault never needs a prompt, since you start it in SillyTavern.
 
 ## Personas
 
 Linked personas are matched by account, avatar filename and source digest. New personas without a portrait use the default SillyTavern image. Omitting an image on update keeps the old portrait. SillyTavern re-encodes uploaded portraits.
 
 If a persona update fails, inspect Persona Management before retrying. **View interrupted updates** lets you download the previous metadata and portrait from this browser for manual recovery. Keep an independent backup.
+
+## Lorebooks
+
+World Info files are matched by name. If a name is already taken, CharacterVault asks whether to replace the file or keep both. Replacing overwrites the file's entries in SillyTavern, so export a copy first if you may need them.
 
 ## Development
 

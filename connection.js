@@ -84,7 +84,7 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
         }
     });
 
-    function disconnect(message = 'Connect to exchange character cards and personas.') {
+    function disconnect(message = 'Connect to exchange character cards, personas and lorebooks.') {
         try { localStorage.removeItem(storageKey); } catch { /* Storage is optional. */ }
         if (!current) return;
         const { timer, frame, port, sending } = current;
@@ -145,12 +145,12 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
         if (!relay) link.frame.remove();
         clearTimeout(link.timer);
         try {
-            const [app, personas, user, backups, extensionVersion] = await Promise.all([
-                import('/script.js'), import('/scripts/personas.js'), import('/scripts/user.js'), openBackups(), version,
+            const [app, personas, user, world, backups, extensionVersion] = await Promise.all([
+                import('/script.js'), import('/scripts/personas.js'), import('/scripts/user.js'), import('/scripts/world-info.js'), openBackups(), version,
             ]);
             if (current !== link) return;
             const transfers = createTransfers({
-                app, personas, user, backups, origin: link.origin, prepareCard,
+                app, personas, user, world, backups, origin: link.origin, prepareCard,
                 allowFastTransfers: allowed,
                 context: () => SillyTavern.getContext(), connected: () => current === link,
             });
@@ -223,7 +223,7 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
             if (saved?.resume && saved.url === getVaultBaseUrl()) {
                 startRelay(new URL(saved.url), crypto.randomUUID(), null, saved);
                 showState('Connecting', 'Waiting for CharacterVault…', 'Disconnect', 'link-slash');
-            } else showState('Disconnected', 'Connect to exchange character cards and personas.', 'Connect to CharacterVault', 'link');
+            } else showState('Disconnected', 'Connect to exchange character cards, personas and lorebooks.', 'Connect to CharacterVault', 'link');
         } catch { /* Fall back to manual connection. */ }
     }
     if (navigator.locks) {
