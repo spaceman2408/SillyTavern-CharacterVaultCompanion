@@ -17,7 +17,7 @@ This is not `SillyTavern-CharacterVaultExport` (the older clipboard-export exten
 |------|------|
 | `manifest.json` | Extension metadata; `version` is sent to the Vault in the handshake. |
 | `index.js` | Settings panel (Vault URL, connect/disconnect, fast transfers), "Send to CharacterVault" in the character Export menu, Persona Management and World Info. |
-| `connection.js` | `installCompanion()`: pairing, the relay iframe, resume, Web Lock, message routing, `sendCard`, `sendPersona`, `sendLorebook`. Returns `{disconnect, sendCard, sendPersona, sendLorebook, connected, pairedUrl}`. |
+| `connection.js` | `installCompanion()`: pairing, the relay iframe, resume, Web Lock, message routing, `sendCard`, `sendPersona`, `sendLorebook`. Returns `{disconnect, sendCard, sendPersona, sendLorebook, reconnectTime, connected, pairedUrl}`. |
 | `room.js` | Encrypted relay channel for a Vault on another site. Converted from CharacterVault's `src/services/companion/room.ts`; change that first. |
 | `transfers.js` | `createTransfers()`: the request methods the Vault can call, approvals, persona and World Info read/write, interrupted-update backups. |
 | `card.js` | `prepareCard()`: card data, live World Info rebuilt into `character_book`, avatar with card metadata stripped. |

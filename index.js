@@ -50,9 +50,22 @@ async function waitForVault(timeout) {
 async function openVault() {
     if (companion.connected()) return true;
     const url = companion.pairedUrl();
-    if (!url || !window.open(url, '_blank')) {
+    if (!url) {
         toastr.warning('Click here to connect to CharacterVault, then send again.', TOAST_TITLE, {
             onclick: () => document.getElementById('cvc_connect')?.click(),
+        });
+        return false;
+    }
+    const reconnectTime = companion.reconnectTime();
+    if (reconnectTime) {
+        const waiting = toastr.info('Reconnecting to CharacterVault…', TOAST_TITLE, { timeOut: 0, extendedTimeOut: 0 });
+        const back = await waitForVault(reconnectTime);
+        toastr.clear(waiting);
+        if (back) return true;
+    }
+    if (!window.open(url, '_blank')) {
+        toastr.warning('Click here to open CharacterVault, then send again.', TOAST_TITLE, {
+            onclick: () => window.open(url, '_blank'),
         });
         return false;
     }

@@ -45,6 +45,8 @@ async function showBackups(container) {
     }
 }
 
+const SETTLE_MS = 5000;
+
 export function installCompanion(getVaultBaseUrl, getSettings) {
     const button = document.getElementById('cvc_connect');
     const status = document.getElementById('cvc_connection');
@@ -140,7 +142,7 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
     function startRoom(url, session, key, saved) {
         const room = openRoom(getVaultBaseUrl(), key, 'st');
         const timer = saved ? undefined : pairingTimer('Connection timed out. Connect again.');
-        const link = current = { session, origin: url.origin, timer, saved, key, room };
+        const link = current = { session, origin: url.origin, timer, saved, key, room, waitingSince: Date.now() };
         room.onmessage = ({ data }) => {
             if (current !== link || !data) return;
             if (data.type === 'peer') room.postMessage({ type: 'relay-ready', origin: location.origin });
@@ -159,7 +161,7 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
         frame.title = 'CharacterVault connection';
         frame.src = new URL('companion-relay.html#' + params, url).href;
         const timer = saved ? undefined : pairingTimer('Connection timed out. Connect again.');
-        current = { frame, session, origin: url.origin, timer, saved };
+        current = { frame, session, origin: url.origin, timer, saved, waitingSince: Date.now() };
         document.body.append(frame);
     }
 
@@ -223,6 +225,7 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
                 }
                 if (data?.type === 'pause') {
                     link.vaultOpen = false;
+                    link.waitingSince = Date.now();
                     link.sending?.finish(new Error('CharacterVault closed. Check your Vault before sending again.'));
                     clearTimeout(link.timer);
                     if (!link.saved) link.timer = setTimeout(() => disconnect('Vault tab closed. Connect again.'), 120000);
@@ -252,6 +255,18 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
     window.addEventListener('pagehide', () => {
         if (current && !current.saved) disconnect();
     });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && current && !current.vaultOpen) current.waitingSince = Date.now();
+    });
+
+    /**
+     * @returns {number} How long an open Vault tab may still need to answer, after a phone wakes up or a page reloads.
+     * 0 means the Vault is most likely closed.
+     */
+    function reconnectTime() {
+        return current?.saved && !current.vaultOpen ? Math.max(0, current.waitingSince + SETTLE_MS - Date.now()) : 0;
+    }
+
     function restore() {
         owner = true;
         try {
@@ -327,5 +342,5 @@ export function installCompanion(getVaultBaseUrl, getSettings) {
         return status;
     }
 
-    return { disconnect, sendCard, sendPersona, sendLorebook, connected: () => !!current?.port && !!current.vaultOpen, pairedUrl: () => current?.saved?.url };
+    return { disconnect, sendCard, sendPersona, sendLorebook, reconnectTime, connected: () => !!current?.port && !!current.vaultOpen, pairedUrl: () => current?.saved?.url };
 }
