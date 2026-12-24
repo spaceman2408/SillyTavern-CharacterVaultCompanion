@@ -18,7 +18,7 @@ Replaces the clipboard-based [CharacterVault Export](https://github.com/spaceman
 
 Open SillyTavern → Extensions → Install Extension, paste `https://github.com/spaceman2408/SillyTavern-CharacterVaultCompanion` and reload SillyTavern.
 
-Requires SillyTavern 1.12.12 or newer. Syncing linked lorebooks needs 1.18.0 or newer; older versions send the lorebook stored in the card.
+Requires SillyTavern 1.12.12 or newer. **Export to SillyTavern** for cards needs 1.20.0 or newer. Syncing linked lorebooks needs 1.18.0 or newer; older versions send the lorebook stored in the card.
 
 ## Connecting
 
