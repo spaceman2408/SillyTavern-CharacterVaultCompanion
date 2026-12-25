@@ -1,6 +1,8 @@
 # CharacterVault Companion for SillyTavern
 
-Pairs [SillyTavern](https://github.com/SillyTavern/SillyTavern) with [CharacterVault](https://vault.charactervault.app/) to exchange character cards, personas and lorebooks.
+Pairs [SillyTavern](https://github.com/SillyTavern/SillyTavern) with [CharacterVault](https://vault.charactervault.app/) to exchange character cards, personas and lorebooks, without saving files.
+
+**Needs CharacterVault 2.0 or newer.** Until 2.0 is released on `vault.charactervault.app`, set the CharacterVault URL to `https://staging.charactervault.app/`.
 
 ## Features
 
@@ -8,7 +10,7 @@ Pairs [SillyTavern](https://github.com/SillyTavern/SillyTavern) with [CharacterV
 - **Send to CharacterVault** in Persona Management sends the current persona. It is added once, then updated only when it changed. If you also edited it in the Vault, you are asked before those edits are replaced.
 - **Send to CharacterVault** in World Info (the paper plane next to Export) sends the open lorebook the same way. If the Vault has its own edits or another lorebook with that name, you choose to replace it or keep both.
 - **Export to SillyTavern** in CharacterVault adds a Vault card to SillyTavern as a new character.
-- Import, edit and send back personas from CharacterVault's Persona Vault.
+- Import SillyTavern personas into CharacterVault, edit them there and send them back.
 - Import World Info files into CharacterVault's lorebook library, and export Vault lorebooks to World Info.
 - Approve the pairing once. Both apps reconnect on their own when you open them again.
 
@@ -40,13 +42,17 @@ By default each transfer the Vault asks for needs approval in SillyTavern. Enabl
 
 ## Personas
 
-Linked personas are matched by account, avatar filename and source digest. New personas without a portrait use the default SillyTavern image. Omitting an image on update keeps the old portrait. SillyTavern re-encodes uploaded portraits.
+A persona sent back from CharacterVault updates the one it came from. If that one changed in SillyTavern in the meantime, nothing is overwritten. New personas without a portrait use the default SillyTavern image. Updating without a portrait keeps the old one. SillyTavern re-encodes uploaded portraits.
 
 If a persona update fails, inspect Persona Management before retrying. **View interrupted updates** lets you download the previous metadata and portrait from this browser for manual recovery. Keep an independent backup.
 
 ## Lorebooks
 
-World Info files are matched by name. If a name is already taken, CharacterVault asks whether to replace the file or keep both. Replacing overwrites the file's entries in SillyTavern, so export a copy first if you may need them.
+World Info files are matched by name. If a name is already taken, CharacterVault asks whether to replace the file or keep both. Replacing overwrites the entries in SillyTavern, so export a copy first if you may need them.
+
+## Updating
+
+In SillyTavern, open Extensions → Manage extensions, update CharacterVault Companion and reload. If CharacterVault says it needs a newer Companion, this is the fix.
 
 ## Development
 
