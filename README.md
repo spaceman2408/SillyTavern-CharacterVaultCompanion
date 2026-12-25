@@ -30,6 +30,8 @@ The pairing is remembered in this browser. Choose **Disconnect** in either app t
 
 SillyTavern itself must be open over HTTPS or on `localhost`/`127.0.0.1`.
 
+**On phones:** works, with limits. Phones put background tabs to sleep, so if a transfer doesn't go through, open the other tab for a moment and try again. For regular use, a computer is more reliable.
+
 When the two apps have different hostnames, transfers pass through a small relay on the Vault's own address. They are encrypted in your browser with a key only your two apps have; the relay cannot read them and does not store them.
 
 ## Fast transfers (YOLO)
